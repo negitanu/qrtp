@@ -1,0 +1,33 @@
+services:
+  receiver:
+    build: .
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: ${QRTP_MEMORY_LIMIT:-768m}
+    memswap_limit: ${QRTP_MEMORY_LIMIT:-768m}
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=${QRTP_TMPFS_SIZE:-256m},mode=1777
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/cloudflared_tunnel_token"]
+    depends_on:
+      receiver:
+        condition: service_healthy
+    secrets:
+      - cloudflared_tunnel_token
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+
+secrets:
+  cloudflared_tunnel_token:
+    environment: CLOUDFLARED_TUNNEL_TOKEN

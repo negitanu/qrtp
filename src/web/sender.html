@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; worker-src blob:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVR4nGNgAAIlFfn/5GAGmOavXz6QhcGGDFMDFluoYcWjBtDTgIFPB/Q1gNLsDACj0/z/+Vnk8QAAAABJRU5ErkJggg==">
+  <title>QR送信 | QRTP</title>
+  <!-- INLINE_STYLE -->
+</head>
+<body class="sender-page">
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="wordmark"><span class="brand-mark" aria-hidden="true"></span>QRTP</div>
+      <span class="offline"><i aria-hidden="true"></i> オフライン送信</span>
+    </div>
+  </header>
+
+  <main class="shell workspace" id="main">
+    <header class="page-heading">
+      <h1>QRコードで送る</h1>
+      <p>テストファイルを圧縮し、iPhoneで順に読み取れるQRコードに変換します。</p>
+    </header>
+
+    <div class="send-layout">
+      <div class="send-sidebar">
+        <section class="paper source" aria-labelledby="source-title">
+          <h2 id="source-title">送信ファイル</h2>
+          <div class="drop-zone" id="drop-zone">
+            <span class="file-icon" aria-hidden="true"></span>
+            <strong>ファイルをドロップ</strong>
+            <span class="small">1ファイル · 最大32 MiB</span>
+            <label class="button primary choose">
+              ファイルを選ぶ
+              <input type="file" id="source-file" aria-label="送信するファイルを選ぶ">
+            </label>
+          </div>
+          <p class="source-note small">圧縮形式 <span class="mono">7z / Ultra</span></p>
+          <div class="file-facts" id="file-facts" hidden>
+            <p class="selected-name" id="file-name"></p>
+            <dl>
+              <div><dt>元のサイズ</dt><dd id="original-size">—</dd></div>
+              <div><dt>圧縮後</dt><dd id="archive-size">—</dd></div>
+              <div><dt>セッション</dt><dd class="mono" id="session-label">—</dd></div>
+            </dl>
+          </div>
+          <p id="send-message" class="message" role="status" hidden></p>
+        </section>
+
+        <section class="keyboard-guide" aria-labelledby="keyboard-title">
+          <h2 id="keyboard-title">読み取りに合わせて送る</h2>
+          <div><span>次のQRへ</span><kbd aria-label="右矢印">→</kbd></div>
+          <div><span>ひとつ前のQRへ</span><span class="shortcut"><kbd aria-label="左矢印">←</kbd><span>またはQRをクリック</span></span></div>
+        </section>
+      </div>
+
+      <section class="display" aria-labelledby="display-title">
+        <header class="display-header">
+          <div>
+            <h2 id="display-title">QRプレビュー</h2>
+            <p class="status-line"><i id="send-light" data-tone="idle" aria-hidden="true"></i><span id="send-state" role="status">ファイル待ち</span></p>
+          </div>
+          <output class="frame-counter mono" aria-label="表示中のQR番号"><span id="current-frame">—</span><span class="counter-total"> / <span id="total-frames">—</span></span></output>
+        </header>
+        <div class="qr-well" id="qr-well">
+          <div class="qr-idle" id="qr-idle">
+            <div class="reticle" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <p id="qr-idle-text">ファイルを選ぶと、ここにQRが表示されます</p>
+          </div>
+          <button type="button" class="qr-target" id="qr-back" aria-label="ひとつ前のQRに戻る" hidden>
+            <canvas id="qr-canvas" role="img" aria-label="転送用QRコード"></canvas>
+          </button>
+        </div>
+        <footer class="display-controls">
+          <div class="pager">
+            <button class="button dark-button" id="previous-frame" type="button" disabled>前へ</button>
+            <button class="button dark-action" id="next-frame" type="button" disabled>次へ</button>
+          </div>
+          <form id="jump-form" class="jump">
+            <label for="frame-number">番号へ移動</label>
+            <input id="frame-number" class="mono" type="number" inputmode="numeric" min="1" step="1" required disabled>
+            <button class="button dark-button" id="jump-button" type="submit" disabled>移動</button>
+          </form>
+        </footer>
+      </section>
+    </div>
+  </main>
+  <footer class="shell footnote">QRTP <span>·</span> テストデータ光学転送</footer>
+  <!-- INLINE_WORKER -->
+  <!-- INLINE_SCRIPT -->
+  <!-- INLINE_NOTICES -->
+</body>
+</html>

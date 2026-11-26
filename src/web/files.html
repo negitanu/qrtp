@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVR4nGNgAAIlFfn/5GAGmOavXz6QhcGGDFMDFluoYcWjBtDTgIFPB/Q1gNLsDACj0/z/+Vnk8QAAAABJRU5ErkJggg==">
+  <title>受信データ | QRTP</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script defer src="/assets/files.js"></script>
+</head>
+<body class="files-page">
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="wordmark" href="/receive"><span class="brand-mark" aria-hidden="true"></span>QRTP</a>
+      <nav aria-label="メインナビゲーション">
+        <a href="/receive">受信</a><a href="/files" aria-current="page">受信データ</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell workspace" id="main">
+    <header class="page-heading">
+      <h1>受信データ</h1>
+      <p>受信サーバーを停止・再起動すると、この一覧のデータは消去されます。</p>
+    </header>
+    <section class="ledger" aria-label="受信セッションの一覧">
+      <header class="ledger-toolbar">
+        <div class="ledger-filters">
+          <div class="ledger-field">
+            <label for="session-search">検索</label>
+            <input id="session-search" type="search" placeholder="名前またはID">
+          </div>
+          <div class="ledger-field">
+            <label for="session-filter">状態</label>
+            <select id="session-filter">
+              <option value="all">すべて</option>
+              <option value="active">進行中</option>
+              <option value="restored">復元済み</option>
+              <option value="failed">復元失敗</option>
+            </select>
+          </div>
+        </div>
+        <div class="ledger-tools">
+          <p class="mono small" id="file-count" aria-live="polite">読み込み中</p>
+          <button class="button secondary" type="button" id="refresh">一覧を更新</button>
+        </div>
+      </header>
+      <div class="ledger-empty" id="files-empty" role="status"></div>
+      <table class="file-table" id="file-table" role="table" hidden>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">ファイル / セッション</th>
+            <th scope="col" role="columnheader">状態と進捗</th>
+            <th scope="col" role="columnheader">最終更新</th>
+            <th scope="col" role="columnheader"><span class="sr-only">操作</span></th>
+          </tr>
+        </thead>
+        <tbody id="file-rows" role="rowgroup"></tbody>
+      </table>
+    </section>
+
+    <dialog id="session-dialog" class="session-dialog" aria-labelledby="dialog-title">
+      <header class="dialog-header">
+        <p class="small">セッション詳細</p>
+        <h2 id="dialog-title">セッション詳細</h2>
+      </header>
+      <dl class="dialog-facts" id="dialog-facts" hidden>
+        <div><dt>セッションID</dt><dd id="detail-id" class="mono"></dd></div>
+        <div><dt>状態</dt><dd id="detail-state"></dd></div>
+        <div><dt>受信済み</dt><dd id="detail-progress" class="mono"></dd></div>
+        <div><dt>未取得の番号</dt><dd id="detail-missing" class="mono"></dd></div>
+        <div><dt>アーカイブサイズ</dt><dd id="detail-archive" class="mono"></dd></div>
+        <div><dt>受信開始</dt><dd id="detail-created"></dd></div>
+        <div><dt>復元ファイル</dt><dd id="detail-file"></dd></div>
+      </dl>
+      <p id="detail-message" class="message" role="status"></p>
+      <section id="delete-confirmation" class="delete-confirmation" aria-labelledby="delete-heading" hidden>
+        <h3 id="delete-heading">このセッションを削除しますか</h3>
+        <p>受信済みのQRと復元ファイルが消去されます。</p>
+        <div class="dialog-actions">
+          <button class="button secondary" id="cancel-delete" type="button">キャンセル</button>
+          <button class="button primary" id="confirm-delete" type="button">削除する</button>
+        </div>
+      </section>
+      <footer class="dialog-actions" id="detail-actions">
+        <button class="button danger" id="open-delete" type="button" hidden>削除</button>
+        <button class="button primary" id="restore-session" type="button" hidden>復元する</button>
+        <button class="button secondary" id="close-dialog" type="button" autofocus>閉じる</button>
+      </footer>
+    </dialog>
+  </main>
+  <footer class="shell footnote"><a href="/assets/third-party.txt">ライブラリのライセンス</a></footer>
+</body>
+</html>

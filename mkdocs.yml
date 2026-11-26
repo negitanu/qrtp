@@ -1,0 +1,40 @@
+site_name: QRTP
+site_description: オフラインのQR送信、連続スキャン、7z復元の運用ガイド
+site_dir: site
+strict: true
+
+theme:
+  name: material
+  language: ja
+  font: false
+  palette:
+    primary: white
+    accent: deep orange
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+nav:
+  - はじめに: index.md
+  - ビルドと運用:
+      - ビルドと起動: setup.md
+      - Docker ComposeとCloudflare Tunnel: container.md
+      - 送信・受信・復元: operation.md
+  - 実装リファレンス:
+      - 設計と構成: architecture.md
+      - バイナリプロトコル: protocol.md
+      - OpenSpec とテスト: development.md

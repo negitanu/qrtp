@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVR4nGNgAAIlFfn/5GAGmOavXz6QhcGGDFMDFluoYcWjBtDTgIFPB/Q1gNLsDACj0/z/+Vnk8QAAAABJRU5ErkJggg==">
+  <title>QR受信 | QRTP</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script defer src="/assets/receive.js"></script>
+</head>
+<body class="receiver-page">
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="wordmark" href="/receive"><span class="brand-mark" aria-hidden="true"></span>QRTP</a>
+      <nav aria-label="メインナビゲーション">
+        <a href="/receive" aria-current="page">受信</a><a href="/files">受信データ</a>
+      </nav>
+    </div>
+  </header>
+  <main class="shell workspace" id="main">
+    <header class="page-heading">
+      <h1>QRコードを受け取る</h1>
+      <p id="receive-intro">送信画面のQRをカメラの枠に合わせます。</p>
+    </header>
+
+    <div class="receive-layout">
+      <section class="display camera-display" id="camera-display" aria-labelledby="camera-title">
+        <header class="display-header">
+          <div>
+            <h2 id="camera-title">カメラ</h2>
+            <p class="status-line"><i id="camera-light" data-tone="idle" aria-hidden="true"></i><span id="camera-state" role="status">停止中</span></p>
+          </div>
+          <span class="mono last-frame" id="last-frame" aria-live="polite"></span>
+        </header>
+        <div class="camera-window" id="camera-window">
+          <video id="camera" playsinline muted aria-label="QR読み取り用カメラ映像" hidden></video>
+          <div class="reticle camera-reticle" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div class="camera-overlay" id="camera-overlay">
+            <p>カメラを開始して読み取る</p>
+          </div>
+        </div>
+        <footer class="camera-controls">
+          <button type="button" class="button dark-action" id="camera-toggle">カメラを開始</button>
+          <p class="camera-hint small">QRが切り替わるたびに自動で読み取ります</p>
+        </footer>
+      </section>
+
+      <section class="paper receive-progress" aria-labelledby="progress-title">
+        <div class="progress-heading">
+          <h2 id="progress-title">受信の進捗</h2>
+          <button class="text-button" id="reset-session" type="button" hidden>別のセッションを受信</button>
+        </div>
+        <p class="frame-counter mono" aria-label="保存済みのQR数"><span id="received-count">0</span><span class="counter-total"> / <span id="received-total">—</span></span></p>
+        <progress id="receive-meter" value="0" max="1" aria-label="チャンクの保存進捗"></progress>
+        <p class="message" id="receive-status" role="status">最初のQRを待っています</p>
+        <dl class="receive-facts">
+          <div class="missing"><dt>未取得の番号</dt><dd class="mono" id="missing-frames">—</dd></div>
+          <div><dt>セッション</dt><dd class="mono" id="receive-session">—</dd></div>
+        </dl>
+        <button class="button secondary retry" id="retry" type="button" hidden>もう一度試す</button>
+        <div class="completed" id="completed" hidden>
+          <p id="restored-name"></p>
+          <form id="download-file" method="post">
+            <button class="button primary" type="submit">ダウンロード</button>
+          </form>
+          <a class="button secondary" href="/files">一覧を見る</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

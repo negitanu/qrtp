@@ -1,0 +1,7 @@
+schema: spec-driven
+
+context: |
+  QRTP transfers approved test fixtures through QR Byte Mode.
+  The sender opens from a self-contained local HTML file. The receiver
+  and archive index run behind HTTPS with a Node.js filesystem backend.
+  User-facing UI and documentation are in Japanese.

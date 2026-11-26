@@ -1,0 +1,5 @@
+# Automatically loaded by plain `docker compose up`.
+services:
+  receiver:
+    ports:
+      - "127.0.0.1:${QRTP_LOCAL_PORT:-8787}:8787"

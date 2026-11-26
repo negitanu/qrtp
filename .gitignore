@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+.venv/
+dist/
+site/
+storage/
+.env
+.env.*
+!.env.example
+.DS_Store
