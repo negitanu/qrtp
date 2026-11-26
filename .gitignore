@@ -15,7 +15,10 @@ __pycache__/
 .pytest_cache/
 
 # Generated assets and runtime data
-dist/
+/dist/*
+!/dist/sender/
+/dist/sender/*
+!/dist/sender/index.html
 site/
 storage/
 

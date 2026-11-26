@@ -13,14 +13,16 @@ docker compose up
 
 ローカルのポートやメモリ上限を変えるときは、`.env.example` を `.env` にコピーして編集します。iPhoneからアクセスする場合は、`.env` の `CLOUDFLARED_TUNNEL_TOKEN` に取得済みのトークンを設定し、`docker compose up -d` でCloudflaredも起動します。 [トークンとCloudflare Accessの設定](docs/container.md)
 
-## 閉域網用のHTMLをビルドする
+## 閉域網用のHTML
+
+[送信用HTMLの配布ファイル](dist/sender/index.html) を開き、GitHubの「Download raw file」で保存します。閉域網のPCへコピーし、Edge / Chromeで直接開いてください。
+
+ソースから作り直す場合は、次のコマンドを実行します。
 
 ```sh
 npm ci
 npm run build:sender
 ```
-
-`dist/sender/index.html` を閉域網のPCにコピーし、Edge / Chromeで直接開きます。
 
 ## ドキュメント
 

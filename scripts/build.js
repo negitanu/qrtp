@@ -32,14 +32,14 @@ function inlineScript(code, attributes = '') {
 
 const css = await bundle('app.css');
 const senderNotices = [
-  ['7z-wasm 1.2.0 — https://github.com/use-strict/7z-wasm', '7z-wasm/License.txt'],
+  ['7z-wasm 1.2.0 source, patches and build scripts — https://github.com/use-strict/7z-wasm/tree/v1.2.0\n7-Zip 24.09 source — https://www.7-zip.org/a/7z2409-src.tar.xz', '7z-wasm/License.txt'],
   ['7z-wasm unRAR restriction', '7z-wasm/unRarLicense.txt'],
   ['node-qrcode — https://github.com/soldair/node-qrcode', 'qrcode/license'],
   ['dijkstrajs — https://github.com/tcort/dijkstrajs', 'dijkstrajs/LICENSE.md'],
 ];
 
 async function buildSender() {
-  const [template, worker, script, licenses] = await Promise.all([
+  const [template, worker, script, licenses, lgpl] = await Promise.all([
     readFile(join(web, 'sender.html'), 'utf8'),
     bundle('compress.worker.js', {
       format: 'iife', platform: 'browser', external: ['module'],
@@ -48,12 +48,15 @@ async function buildSender() {
     }),
     bundle('sender.js', { format: 'iife', platform: 'browser' }),
     notices(senderNotices),
+    readFile(join(web, 'licenses', 'LGPL-2.1.txt'), 'utf8'),
   ]);
+  const embeddedNotices = [licenses, lgpl].join('\n\n')
+    .replaceAll('\r\n', '\n').replace(/[ \t]+$/gm, '').trimEnd().replaceAll('-->', '-- >');
   const html = template
     .replace('<!-- INLINE_STYLE -->', () => `<style>${css}</style>`)
     .replace('<!-- INLINE_WORKER -->', () => inlineScript(worker, ' id="worker-source" type="text/plain"'))
     .replace('<!-- INLINE_SCRIPT -->', () => inlineScript(script))
-    .replace('<!-- INLINE_NOTICES -->', () => `<!--\n${licenses.replaceAll('-->', '-- >')}\n-->`);
+    .replace('<!-- INLINE_NOTICES -->', () => `<!--\n${embeddedNotices}\n-->`);
   const destination = join(root, 'dist', 'sender');
   await mkdir(destination, { recursive: true });
   await writeFile(join(destination, 'index.html'), html);
