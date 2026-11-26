@@ -12,38 +12,35 @@ docker compose up
 
 `.env.example` を手元の `.env` にコピーすると、`QRTP_LOCAL_PORT` やメモリ上限を変更できます。iPhone Safariのカメラを使う場合は、以下のHTTPS構成で開きます。
 
+`CLOUDFLARED_TUNNEL_TOKEN` が空のときは受信サーバーだけが起動します。トークンを設定済みの環境でも、`docker compose up -d receiver` で受信サーバーを指定できます。
+
 ## CloudflaredでiPhoneからアクセスする
 
 1. Cloudflare Zero Trustで、許可する利用者を指定したCloudflare Accessアプリケーションを用意します。受信用ホスト名の全パスに適用します。許可された利用者は受信、ダウンロード、削除を行えます。
 2. リモート管理の名前付きTunnelを作り、そのトンネルに公開ホスト名を追加します。HTTP Service URLは **`http://receiver:8787`** です。HTTP Host Headerの上書きは空欄にして、Safariが使うホスト名を保持します。
-3. 作成したトンネルのコネクタートークンを取得し、次のコマンドを実行します。
+3. 手元の `.env` の `CLOUDFLARED_TUNNEL_TOKEN` に、そのトンネルの取得済みコネクタートークンを設定します。設定例の `COMPOSE_PROFILES` はトークンがあるときにTunnelを有効にします。`.env` はGitの追跡対象から除外しています。
 
-=== "macOS / Linux"
+    ```dotenv
+    CLOUDFLARED_TUNNEL_TOKEN=取得済みのコネクタートークン
+    COMPOSE_PROFILES=${CLOUDFLARED_TUNNEL_TOKEN:+tunnel}
+    ```
+
+    シェルで `CLOUDFLARED_TUNNEL_TOKEN` をエクスポート済みなら、その値が使われます。
+
+4. 次のコマンドを実行します。ComposeがトークンをCloudflaredにsecretとして渡します。PCからはループバックの受信画面も利用できます。
 
     ```sh
-    read -r -s CLOUDFLARED_TUNNEL_TOKEN
-    export CLOUDFLARED_TUNNEL_TOKEN
-    docker compose -f compose.yaml --profile tunnel up -d --build
-    unset CLOUDFLARED_TUNNEL_TOKEN
+    docker compose up -d
     ```
 
-=== "PowerShell 7"
+5. iPhone Safariで `https://受信用ホスト名/receive` を開き、Accessで認証して「カメラを開始」を押します。管理画面は同じホスト名の `/files` です。
+6. 接続の確認には `docker compose ps` と `docker compose logs --tail=20 cloudflared` を使います。
 
-    ```powershell
-    $env:CLOUDFLARED_TUNNEL_TOKEN = Read-Host -MaskInput "Cloudflare tunnel token"
-    docker compose -f compose.yaml --profile tunnel up -d --build
-    Remove-Item Env:CLOUDFLARED_TUNNEL_TOKEN
-    ```
+### ホストに受信ポートを公開しない構成
 
-ComposeがトークンをCloudflaredコンテナにsecretとして渡します。トークンは手元の `.env` で設定することもできます。`.env` はGitの追跡対象から除外しています。シェル経由で渡す場合、Cloudflaredを作り直すときはトークンを再入力してください。`-f compose.yaml` を指定すると、アプリはCompose内部ネットワークで待ち受けます。
+同じ `.env` で `docker compose -f compose.yaml up -d` を使います。受信コンテナの設定変更に伴って再作成されると、一時データが消去されます。切り替え前に必要なファイルをダウンロードしてください。
 
-!!! note "ローカル確認から切り替える場合"
-    受信コンテナを作り直すと一時データは消去されます。必要なファイルを先にダウンロードし、ローカル構成を `docker compose down` で停止してからTunnel構成を起動します。
-
-4. iPhone Safariで `https://受信用ホスト名/receive` を開き、Accessで認証して「カメラを開始」を押します。管理画面は同じホスト名の `/files` です。
-5. 接続の確認には `docker compose -f compose.yaml --profile tunnel ps` と `docker compose -f compose.yaml --profile tunnel logs --tail=20 cloudflared` を使います。
-
-[Cloudflare Tunnelの手順](https://developers.cloudflare.com/tunnel/get-started/) · [Cloudflare Accessの手順](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) · [Compose secrets](https://docs.docker.com/reference/compose-file/secrets/)
+[Cloudflare Tunnelの手順](https://developers.cloudflare.com/tunnel/get-started/) · [Cloudflare Accessの手順](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) · [Compose secrets](https://docs.docker.com/reference/compose-file/secrets/) · [Composeの環境変数](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
 
 ## データの保持と停止
 
@@ -51,6 +48,6 @@ ComposeがトークンをCloudflaredコンテナにsecretとして渡します�
 
 - 一時領域は既定で256 MiB、受信プロセスを含むコンテナ全体のメモリ上限は768 MiBです。`QRTP_TMPFS_SIZE` と `QRTP_MEMORY_LIMIT` で調整できます。
 - 一時領域がいっぱいになった場合は、管理画面の「詳細」から不要なセッションを削除できます。
-- Tunnel構成を停止するコマンドは `docker compose -f compose.yaml --profile tunnel down` です。
+- 両方のサービスを停止するには `docker compose down` を使います。受信ポートを公開しない構成は `docker compose -f compose.yaml down` で停止します。
 
 [Dockerのtmpfsマウント](https://docs.docker.com/engine/storage/tmpfs/) · [Dockerのメモリとスワップ設定](https://docs.docker.com/engine/containers/resource_constraints/#--memory-swap-details)

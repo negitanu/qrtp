@@ -1,10 +1,25 @@
+# Local settings and credentials
+.env
+.env.*
+!/.env.example
+.envrc
+.cloudflared/
+.secrets/
+
+# Dependencies and caches
 node_modules/
 .npm-cache/
 .venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated assets and runtime data
 dist/
 site/
 storage/
-.env
-.env.*
-!.env.example
+
+# Local logs and OS metadata
+npm-debug.log*
 .DS_Store
+Thumbs.db

@@ -11,7 +11,7 @@ docker compose up
 - [受信画面](http://127.0.0.1:8787/receive)
 - [受信データ管理](http://127.0.0.1:8787/files)
 
-ローカルのポートやメモリ上限を変えるときは、`.env.example` を `.env` にコピーして編集します。iPhoneからアクセスする場合は `docker compose -f compose.yaml --profile tunnel up -d` でCloudflaredを起動します。トークンとCloudflare Accessの設定は [Docker ComposeとCloudflare Tunnel](docs/container.md) を参照してください。
+ローカルのポートやメモリ上限を変えるときは、`.env.example` を `.env` にコピーして編集します。iPhoneからアクセスする場合は、`.env` の `CLOUDFLARED_TUNNEL_TOKEN` に取得済みのトークンを設定し、`docker compose up -d` でCloudflaredも起動します。 [トークンとCloudflare Accessの設定](docs/container.md)
 
 ## 閉域網用のHTMLをビルドする
 

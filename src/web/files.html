@@ -19,10 +19,7 @@
     </div>
   </header>
   <main class="shell workspace" id="main">
-    <header class="page-heading">
-      <h1>受信データ</h1>
-      <p>受信サーバーを停止・再起動すると、この一覧のデータは消去されます。</p>
-    </header>
+    <h1 class="sr-only">受信データ</h1>
     <section class="ledger" aria-label="受信セッションの一覧">
       <header class="ledger-toolbar">
         <div class="ledger-filters">
@@ -41,6 +38,7 @@
           </div>
         </div>
         <div class="ledger-tools">
+          <span class="small">一時保存</span>
           <p class="mono small" id="file-count" aria-live="polite">読み込み中</p>
           <button class="button secondary" type="button" id="refresh">一覧を更新</button>
         </div>
@@ -75,8 +73,7 @@
       </dl>
       <p id="detail-message" class="message" role="status"></p>
       <section id="delete-confirmation" class="delete-confirmation" aria-labelledby="delete-heading" hidden>
-        <h3 id="delete-heading">このセッションを削除しますか</h3>
-        <p>受信済みのQRと復元ファイルが消去されます。</p>
+        <h3 id="delete-heading">受信・復元データを削除しますか</h3>
         <div class="dialog-actions">
           <button class="button secondary" id="cancel-delete" type="button">キャンセル</button>
           <button class="button primary" id="confirm-delete" type="button">削除する</button>

@@ -102,9 +102,7 @@ function renderList() {
   table.hidden = !matches.length;
   count.textContent = matches.length === sessions.length ? `${matches.length} 件` :
     `${matches.length} / ${sessions.length} 件`;
-  empty.textContent = matches.length ? '' : sessions.length
-    ? '条件に一致するセッションがありません'
-    : 'QRを受信するとここにセッションが表示されます';
+  empty.textContent = matches.length ? '' : sessions.length ? '該当なし' : 'セッションなし';
 }
 
 async function load() {

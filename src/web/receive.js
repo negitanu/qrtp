@@ -5,7 +5,6 @@ const byId = id => document.getElementById(id);
 const video = byId('camera');
 const cameraWindow = byId('camera-window');
 const cameraDisplay = byId('camera-display');
-const intro = byId('receive-intro');
 const toggle = byId('camera-toggle');
 const retryButton = byId('retry');
 const resetButton = byId('reset-session');
@@ -23,7 +22,6 @@ let flashTimer;
 function updateCamera(label, running = false) {
   byId('camera-state').textContent = label;
   byId('camera-light').dataset.tone = running ? 'active' : 'idle';
-  byId('camera-overlay').hidden = running;
   cameraWindow.toggleAttribute('data-running', running);
   toggle.textContent = running ? 'カメラを停止' : 'カメラを開始';
   toggle.disabled = false;
@@ -96,7 +94,6 @@ function render(model) {
   resetButton.disabled = Boolean(model?.restoring);
   retryButton.hidden = !model?.failed || model.deleted;
   cameraDisplay.hidden = Boolean(model?.file);
-  intro.hidden = Boolean(model?.file);
   byId('completed').hidden = !model?.file;
   if (model?.file) {
     byId('restored-name').textContent = model.file.name;
@@ -108,7 +105,7 @@ function showComplete(model, file) {
   model.file = file;
   model.pending.clear();
   model.received = new Set(Array.from({ length: model.total }, (_, index) => index + 1));
-  progressText('復元が完了しました');
+  progressText('復元完了');
   stopCamera('復元完了');
   render(model);
 }
@@ -117,20 +114,20 @@ function showTransferError(model, error, prefix) {
   model.failed = true;
   model.deleted = error.status === 410;
   progressText(model.deleted
-    ? 'このセッションは削除されました。送信側でファイルを選び直してください'
-    : `${prefix} ${error.message}`, true);
+    ? 'セッション削除済み · 送信側でファイルを選び直す'
+    : `${prefix} · ${error.message}`, true);
 }
 
 async function restore(model) {
   model.restoring = true;
   render(model);
-  progressText('全チャンクを保存しました。7z を復元しています');
+  progressText('復元中');
   try {
     const file = await requestJson(`/api/sessions/${model.session}/decode`, { method: 'POST' }, 65_000);
     if (transfer === model) showComplete(model, file);
   } catch (error) {
     if (transfer === model) {
-      showTransferError(model, error, '復元できませんでした。');
+      showTransferError(model, error, '復元失敗');
     }
   } finally {
     model.restoring = false;
@@ -149,7 +146,7 @@ async function postChunk(model, bytes) {
     } catch (error) {
       const transient = error.status === 0 || error.status === 429 || error.status >= 500;
       if (!transient || attempt === 2 || transfer !== model) throw error;
-      progressText('通信が途切れました。再接続しています');
+      progressText('再接続中');
       await new Promise(resolve => setTimeout(resolve, 400 * (2 ** attempt)));
       if (transfer !== model) throw error;
     }
@@ -168,13 +165,13 @@ async function flush(model) {
       for (const accepted of model.received) model.pending.delete(accepted);
       model.pending.delete(number);
       if (result.file) return showComplete(model, result.file);
-      progressText(model.pending.size ? '読み取ったQRを保存しています' : '続けて次のQRを読み取ってください');
+      progressText(model.pending.size ? '保存中' : '次のQR待ち');
       render(model);
     }
     if (transfer === model && model.received.size === model.total) await restore(model);
   } catch (error) {
     if (transfer === model) {
-      showTransferError(model, error, '保存できませんでした。');
+      showTransferError(model, error, '保存失敗');
       render(model);
     }
   } finally {
@@ -199,14 +196,14 @@ function handleScan(bytes) {
   if (model.file || model.restoring || model.deleted) return;
   if (frame.session !== model.session || frame.sha256 !== model.sha256) {
     if (!model.failed && !model.pending.size) {
-      progressText('別のセッションのQRです。切り替える場合は「別のセッションを受信」を押してください');
+      progressText('別セッションのQR');
     }
     return;
   }
   if (model.received.has(frame.number) || model.pending.has(frame.number)) return;
   model.pending.set(frame.number, bytes);
   signalRead(frame);
-  if (!model.failed) progressText('読み取ったQRを保存しています');
+  if (!model.failed) progressText('保存中');
   render(model);
   void flush(model);
 }
@@ -227,13 +224,13 @@ function scan(current) {
 
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    updateCamera('HTTPS で開くとカメラを使えます');
+    updateCamera('HTTPSが必要');
     return;
   }
   enableAudio();
   const attempt = ++startAttempt;
   toggle.disabled = true;
-  byId('camera-state').textContent = 'カメラの許可を待っています';
+  byId('camera-state').textContent = 'カメラ許可待ち';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false, video: {
@@ -259,11 +256,11 @@ async function startCamera() {
       if (camera === current) current.timer = setTimeout(() => scan(current), 90);
     };
     current.decoder.onerror = () => {
-      if (camera === current) stopCamera('読み取りを開始できませんでした');
+      if (camera === current) stopCamera('読取エラー');
     };
     for (const track of stream.getVideoTracks()) {
       track.addEventListener('ended', () => {
-        if (camera === current) stopCamera('カメラへの接続が切れました');
+        if (camera === current) stopCamera('カメラ切断');
       });
     }
     updateCamera('読み取り中', true);
@@ -271,8 +268,8 @@ async function startCamera() {
   } catch (error) {
     if (attempt !== startAttempt) return;
     stopCamera(!camera && error.name === 'NotAllowedError'
-      ? 'Safari のサイト設定でカメラを許可してください'
-      : 'カメラを起動できませんでした');
+      ? 'カメラの許可が必要'
+      : 'カメラ起動失敗');
   }
 }
 
@@ -287,7 +284,7 @@ toggle.addEventListener('click', () => {
 function resetSession() {
   transfer = null;
   byId('last-frame').textContent = '';
-  progressText('最初のQRを待っています');
+  progressText('QR待ち');
   render(null);
 }
 
@@ -298,7 +295,7 @@ resetButton.addEventListener('click', () => {
 retryButton.addEventListener('click', () => {
   if (!transfer || transfer.deleted) return;
   transfer.failed = false;
-  progressText('再試行しています');
+  progressText('再試行中');
   render(transfer);
   void flush(transfer);
 });

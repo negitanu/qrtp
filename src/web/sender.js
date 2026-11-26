@@ -100,6 +100,7 @@ function syncControls() {
   back.toggleAttribute('data-first', current === 1);
   back.setAttribute('aria-disabled', String(current === 1));
   back.tabIndex = current === 1 ? -1 : 0;
+  back.title = current > 1 ? '前へ戻る' : '';
   previous.disabled = !data || current === 1;
   next.disabled = !data || current === data.total;
   jump.disabled = jumpButton.disabled = !data;
@@ -142,8 +143,7 @@ async function selectFiles(files) {
   byId('original-size').textContent = formatSize(file.size);
   byId('archive-size').textContent = '—';
   byId('session-label').textContent = '—';
-  byId('qr-idle-text').textContent = '圧縮が終わるとQRが表示されます';
-  status('7-Zip で圧縮中', 'active');
+  status('圧縮中', 'active');
 
   try {
     data = await compress(file);
@@ -159,7 +159,6 @@ async function selectFiles(files) {
   } catch (error) {
     data = null;
     syncControls();
-    byId('qr-idle-text').textContent = 'ファイルを選ぶと、ここにQRが表示されます';
     status('ファイル待ち', 'idle');
     showError(error.message);
   } finally {
