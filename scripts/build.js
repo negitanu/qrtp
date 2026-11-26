@@ -61,10 +61,10 @@ async function buildSender() {
 }
 
 async function buildServer() {
-  const files = ['receive.html', 'files.html', 'receive.js', 'files.js', 'scanner.worker.js'];
+  const files = ['receive.html', 'files.html', 'apple-touch-icon.png', 'receive.js', 'files.js', 'scanner.worker.js'];
   const destination = join(root, 'dist', 'server');
   const assets = await Promise.all(files.map(async file => {
-    const contents = file.endsWith('.html') ? await readFile(join(web, file)) : await bundle(file, { format: 'iife' });
+    const contents = file.endsWith('.js') ? await bundle(file, { format: 'iife' }) : await readFile(join(web, file));
     return [file, contents];
   }));
   assets.push(['app.css', css], ['third-party.txt', await notices([

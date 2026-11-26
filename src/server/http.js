@@ -9,6 +9,7 @@ const publicFiles = new Map([
   ['/', ['receive.html', 'text/html; charset=utf-8']],
   ['/receive', ['receive.html', 'text/html; charset=utf-8']],
   ['/files', ['files.html', 'text/html; charset=utf-8']],
+  ['/apple-touch-icon.png', ['apple-touch-icon.png', 'image/png']],
   ['/assets/receive.js', ['receive.js', 'text/javascript; charset=utf-8']],
   ['/assets/scanner.worker.js', ['scanner.worker.js', 'text/javascript; charset=utf-8']],
   ['/assets/files.js', ['files.js', 'text/javascript; charset=utf-8']],
