@@ -17,6 +17,8 @@ docker compose up
 
 [送信用HTMLの配布ファイル](dist/sender/index.html) を開き、GitHubの「Download raw file」で保存します。閉域網のPCへコピーし、Edge / Chromeで直接開いてください。
 
+配布HTMLはModel 2で読み取り枚数を減らすQRTP v2形式です。使い始める前に受信サーバーをこの版へ更新してください。更新後の受信サーバーは旧版の送信HTMLにも対応します。 [プロトコル仕様](docs/protocol.md)
+
 ソースから作り直す場合は、次のコマンドを実行します。
 
 ```sh

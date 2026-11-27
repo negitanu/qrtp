@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { access, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,18 +9,46 @@ import SevenZip from '7z-wasm';
 import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { createApp } from '../src/server/http.js';
-import { CHUNK_BYTES, crc32, decodeFrame, encodeFrame, missingRanges } from '../src/shared/frame.js';
+import {
+  FRAME_VERSION, LEGACY_FRAME_VERSION, MAX_ARCHIVE_BYTES, MAX_FRAME_BYTES, MAX_FRAME_PAYLOAD_BYTES,
+  MAX_FRAMES, crc32, decodeFrame, encodeFrame, frameCount, missingRanges,
+} from '../src/shared/frame.js';
 import { ARCHIVE_ENTRY, makePayload, readPayload } from '../src/shared/payload.js';
 
 test('frame validation catches bit errors and reports missing ranges', () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
-  const archive = randomBytes(2 * CHUNK_BYTES + 1);
+  const archive = randomBytes(2 * MAX_FRAME_PAYLOAD_BYTES + 1);
   const last = encodeFrame(archive, randomBytes(16), randomBytes(32), 3);
   assert.equal(decodeFrame(last).number, 3);
-  assert.equal(decodeFrame(last).payload[0], archive.at(-1));
+  assert.equal(decodeFrame(last).payload.at(-1), archive.at(-1));
   last[last.length - 1] ^= 1;
   assert.throws(() => decodeFrame(last), /CRC32/);
   assert.deepEqual(missingRanges(8, new Set([2, 4, 5, 8])), ['1', '3', '6–7']);
+});
+
+test('v2 uses the fewest frames and balances their payloads', () => {
+  const session = randomBytes(16);
+  const digest = randomBytes(32);
+  for (const [size, expectedCount] of [
+    [1, 1],
+    [MAX_FRAME_PAYLOAD_BYTES, 1],
+    [MAX_FRAME_PAYLOAD_BYTES + 1, 2],
+    [2 * MAX_FRAME_PAYLOAD_BYTES - 1, 2],
+    [2 * MAX_FRAME_PAYLOAD_BYTES + 1, 3],
+  ]) {
+    const archive = randomBytes(size);
+    const frames = Array.from({ length: expectedCount }, (_, index) =>
+      decodeFrame(encodeFrame(archive, session, digest, index + 1)));
+    const lengths = frames.map(frame => frame.payload.length);
+    assert.equal(frameCount(size), expectedCount);
+    assert.equal(frames[0].total, expectedCount);
+    assert.equal(frames[0].frameVersion, FRAME_VERSION);
+    assert.ok(Math.max(...lengths) <= MAX_FRAME_PAYLOAD_BYTES);
+    assert.ok(Math.max(...lengths) - Math.min(...lengths) <= 1);
+    assert.deepEqual(Buffer.concat(frames.map(frame => frame.payload)), archive);
+  }
+  assert.equal(frameCount(MAX_ARCHIVE_BYTES), MAX_FRAMES);
+  assert.throws(() => frameCount(MAX_ARCHIVE_BYTES + 1), /アーカイブ長/);
 });
 
 test('the payload preserves Unicode names, zero bytes and empty files', () => {
@@ -31,9 +59,11 @@ test('the payload preserves Unicode names, zero bytes and empty files', () => {
   assert.throws(() => readPayload(makePayload('test', input).subarray(0, -1)));
 });
 
-function opticalRoundTrip(frame) {
-  const { modules } = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M' });
-  const scale = 6;
+function opticalRoundTrip(frame, expectedVersion) {
+  const symbol = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M' });
+  if (expectedVersion !== undefined) assert.equal(symbol.version, expectedVersion);
+  const { modules } = symbol;
+  const scale = 4;
   const size = (modules.size + 8) * scale;
   const rgba = new Uint8ClampedArray(size * size * 4).fill(255);
   for (let row = 0; row < modules.size; row++) {
@@ -55,6 +85,19 @@ function opticalRoundTrip(frame) {
   return decoded;
 }
 
+test('Model 2 selects a small symbol and can read a full version 40 frame', () => {
+  const session = randomBytes(16);
+  const digest = randomBytes(32);
+  opticalRoundTrip(encodeFrame(new Uint8Array([255]), session, digest, 1), 5);
+  const archive = Uint8Array.from({ length: MAX_FRAME_PAYLOAD_BYTES }, (_, index) => index ^ (index >>> 3));
+  const frame = encodeFrame(archive, session, digest, 1);
+  assert.equal(frame.length, MAX_FRAME_BYTES);
+  assert.deepEqual(decodeFrame(opticalRoundTrip(frame, 40)).payload, archive);
+  assert.throws(() => QRCode.create([{ data: frame, mode: 'byte' }], {
+    version: 39, errorCorrectionLevel: 'M',
+  }));
+});
+
 test('WASM Ultra → binary QR → temporary frames → native 7z and download', async t => {
   const root = await mkdtemp(join(tmpdir(), 'qrtp-test-'));
   const app = createApp({ root, executable: process.env.SEVEN_ZIP, staticRoot: 'dist/server' });
@@ -75,7 +118,7 @@ test('WASM Ultra → binary QR → temporary frames → native 7z and download',
   const downloadOptions = {
     method: 'POST', headers: { Origin: base, 'Content-Type': 'application/x-www-form-urlencoded' },
   };
-  const fixture = randomBytes(2048);
+  const fixture = randomBytes(6500);
   const name = '検証用データ 01.bin';
   const zip = await SevenZip({ print() {}, printErr() {} });
   zip.FS.writeFile(ARCHIVE_ENTRY, makePayload(name, fixture));
@@ -84,8 +127,9 @@ test('WASM Ultra → binary QR → temporary frames → native 7z and download',
   const sessionBytes = randomBytes(16);
   const session = sessionBytes.toString('hex');
   const hash = createHash('sha256').update(archive).digest();
-  const count = Math.ceil(archive.length / CHUNK_BYTES);
+  const count = frameCount(archive.length);
   assert.ok(count > 2);
+  assert.equal((await post(new Uint8Array(MAX_FRAME_BYTES + 1))).status, 413);
 
   const last = opticalRoundTrip(encodeFrame(archive, sessionBytes, hash, count));
   const delayed = encodeFrame(archive, sessionBytes, hash, 1);
@@ -162,4 +206,30 @@ test('WASM Ultra → binary QR → temporary frames → native 7z and download',
   assert.equal((await decode(session)).status, 410);
   assert.deepEqual((await list()).sessions.map(entry => entry.session), [wrongSession.toString('hex')]);
   await assert.rejects(access(join(root, session)), { code: 'ENOENT' });
+
+  const legacyId = randomBytes(16);
+  const legacySession = legacyId.toString('hex');
+  const legacyCount = frameCount(archive.length, LEGACY_FRAME_VERSION);
+  const legacyFrame = number => encodeFrame(archive, legacyId, hash, number, LEGACY_FRAME_VERSION);
+  assert.ok(legacyCount > count);
+  assert.equal((await post(opticalRoundTrip(legacyFrame(1)))).status, 200);
+  const metadataPath = join(root, legacySession, 'session.json');
+  const metadata = JSON.parse(await readFile(metadataPath, 'utf8'));
+  delete metadata.frameVersion;
+  await writeFile(metadataPath, JSON.stringify(metadata));
+  for (let number = 2; number <= legacyCount; number++) {
+    assert.equal((await post(legacyFrame(number))).status, 200);
+  }
+  assert.equal((await decode(legacySession)).status, 200);
+  const legacyDownload = await fetch(`${base}/api/files/${legacySession}/download`, downloadOptions);
+  assert.equal(legacyDownload.status, 200);
+  assert.deepEqual(Buffer.from(await legacyDownload.arrayBuffer()), fixture);
+
+  const mixedId = randomBytes(16);
+  const small = archive.subarray(0, 30);
+  const smallHash = createHash('sha256').update(small).digest();
+  assert.equal((await post(encodeFrame(small, mixedId, smallHash, 1, LEGACY_FRAME_VERSION))).status, 200);
+  const mixed = await post(encodeFrame(small, mixedId, smallHash, 1));
+  assert.equal(mixed.status, 409);
+  assert.equal((await details(mixedId.toString('hex'))).receivedCount, 1);
 });

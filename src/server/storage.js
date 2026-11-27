@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { missingRanges } from '../shared/frame.js';
+import { LEGACY_FRAME_VERSION, missingRanges } from '../shared/frame.js';
 import { ARCHIVE_ENTRY, MAX_PAYLOAD_BYTES, readPayload } from '../shared/payload.js';
 
 const run = promisify(execFile);
@@ -96,11 +96,12 @@ export function createStorage(root, executable = '7zz') {
       await mkdir(chunks, { recursive: true, mode: 0o700 });
       let manifest = await metadata(path);
       if (!manifest) {
-        const { session, total, archiveSize, sha256 } = frame;
-        manifest = { session, total, archiveSize, sha256, createdAt: new Date().toISOString() };
+        const { session, frameVersion, total, archiveSize, sha256 } = frame;
+        manifest = { session, frameVersion, total, archiveSize, sha256, createdAt: new Date().toISOString() };
         await writeAtomic(join(path, 'session.json'), JSON.stringify(manifest));
       }
-      if (frame.total !== manifest.total || frame.archiveSize !== manifest.archiveSize ||
+      if (frame.frameVersion !== (manifest.frameVersion ?? LEGACY_FRAME_VERSION) ||
+          frame.total !== manifest.total || frame.archiveSize !== manifest.archiveSize ||
           frame.sha256 !== manifest.sha256) {
         throw new HttpError(409, 'セッションのヘッダー情報が一致しません');
       }

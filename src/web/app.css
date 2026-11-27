@@ -126,7 +126,7 @@ dd { text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywher
 .frame-counter { display: block; font-size: clamp(2rem, 5vw, 2.75rem); font-weight: 500; line-height: 1.05; white-space: nowrap; letter-spacing: -.04em; }
 .counter-total { font-size: .64em; color: var(--muted); letter-spacing: -.03em; }
 .display .counter-total { color: var(--stage-muted); }
-.qr-well { display: grid; place-items: center; position: relative; height: clamp(320px, 52vh, 520px); margin: 0 8px; border: 1px solid var(--stage-line); border-radius: 8px; background: var(--well); }
+.qr-well { display: grid; place-items: center; position: relative; height: clamp(400px, 54vh, 544px); margin: 0 8px; border: 1px solid var(--stage-line); border-radius: 8px; background: var(--well); }
 .reticle { position: relative; width: min(32vw, 144px); aspect-ratio: 1; color: #888c7f; }
 .reticle span { position: absolute; width: 20px; height: 20px; border: 0 solid currentColor; }
 .reticle span:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; }

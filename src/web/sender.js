@@ -18,7 +18,6 @@ const context = canvas.getContext('2d');
 
 let data = null;
 let current = 1;
-let version;
 let prefetch;
 const matrixCache = new Map();
 
@@ -58,8 +57,7 @@ function compress(file) {
 function matrixFor(number) {
   if (matrixCache.has(number)) return matrixCache.get(number);
   const frame = encodeFrame(data.archive, data.session, data.digest, number);
-  const qr = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M', version });
-  version ??= qr.version;
+  const qr = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M' });
   if (matrixCache.size >= 8) matrixCache.delete(matrixCache.keys().next().value);
   matrixCache.set(number, qr.modules);
   return qr.modules;
@@ -69,8 +67,9 @@ function fitCanvas() {
   if (!data) return;
   const modules = matrixFor(current).size + 8;
   const available = Math.min(well.clientWidth, well.clientHeight) - 24;
-  const scale = Math.max(1, Math.floor(available / modules));
-  canvas.style.width = `${modules * scale}px`;
+  const pixelRatio = window.devicePixelRatio;
+  const scale = Math.max(1, Math.floor(available * pixelRatio / modules));
+  canvas.style.width = `${modules * scale / pixelRatio}px`;
   canvas.style.height = canvas.style.width;
 }
 
@@ -134,7 +133,6 @@ async function selectFiles(files) {
   input.disabled = true;
   data = null;
   current = 1;
-  version = undefined;
   matrixCache.clear();
   syncControls();
   showError('');

@@ -188,13 +188,14 @@ function handleScan(bytes) {
   }
   if (!transfer) {
     transfer = {
-      session: frame.session, total: frame.total, sha256: frame.sha256,
+      session: frame.session, frameVersion: frame.frameVersion, total: frame.total, sha256: frame.sha256,
       received: new Set(), pending: new Map(), file: null,
     };
   }
   const model = transfer;
   if (model.file || model.restoring || model.deleted) return;
-  if (frame.session !== model.session || frame.sha256 !== model.sha256) {
+  if (frame.session !== model.session || frame.frameVersion !== model.frameVersion ||
+      frame.sha256 !== model.sha256) {
     if (!model.failed && !model.pending.size) {
       progressText('別セッションのQR');
     }
