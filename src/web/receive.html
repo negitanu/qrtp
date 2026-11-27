@@ -35,6 +35,11 @@
           <div class="reticle camera-reticle" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         </div>
         <footer class="camera-controls">
+          <div class="camera-zoom" role="group" aria-label="カメラのズーム" hidden id="camera-zoom">
+            <button type="button" class="button dark-button" aria-label="ズームアウト" id="zoom-out" disabled>−</button>
+            <output class="mono" id="zoom-value" aria-label="ズーム倍率">1×</output>
+            <button type="button" class="button dark-button" aria-label="ズームイン" id="zoom-in" disabled>+</button>
+          </div>
           <button type="button" class="button dark-action" id="camera-toggle">カメラを開始</button>
         </footer>
       </section>

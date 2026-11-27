@@ -4,11 +4,13 @@
 
 - **7z-wasm 1.2.0** · 7-Zip 24.09 のWASMビルドです。Blob WorkerにWASMを埋め込み、`-t7z -m0=LZMA2 -mx=9 -mmt=1` で圧縮します。`-mx=9` はUltra、`-mmt=1` はブラウザの単一ワーカー向けの設定です。辞書サイズなどは同梱版のUltra設定を使います。 [7z-wasm](https://github.com/use-strict/7z-wasm) · [7-Zip](https://github.com/ip7z/7zip)
 - **qrcode** · `Uint8Array` を明示的な `mode: 'byte'` セグメントに渡せます。バイナリのフレームを白黒のCanvasに描画し、4モジュールの白い余白を確保します。 [node-qrcode のバイナリデータ仕様](https://github.com/soldair/node-qrcode#binary-data)
-- **jsQR** · カメラのRGBA画像をQRに変換し、`binaryData` で読取結果を取得できます。別のWorkerで連続読取し、カメラ画面の操作を読み取り処理から分離します。 [jsQR の戻り値](https://github.com/cozmo/jsQR#return-value)
+- **jsQR** · カメラのRGBA画像から `binaryData` を読み取ります。背面カメラにフルHD相当を要求し、まず最大800ピクセル角で試し、読み取れないときは元映像の範囲で最大1,440ピクセル角まで引き上げます。デコードはWorkerで続行します。 [jsQR の戻り値](https://github.com/cozmo/jsQR#return-value)
 - **Node.js標準ライブラリと7zz** · HTTP、SHA-256、原子的なファイル公開をNode.jsで管理します。ネイティブの7-Zipは固定エントリを標準出力に展開し、アプリがサイズと名前を検証して保存します。
 - **esbuild** · 送信画面はWASM・CSS・JavaScriptを1枚にまとめます。受信画面と管理画面は、受信サーバーの同一オリジンから配信します。 [esbuild のコンテンツ形式](https://esbuild.github.io/content-types/)
 
-QRはModel 2の誤り訂正レベルMを使用します。v2では最大2,259バイト/枚を使い、必要な枚数を求めてから断片の長さを均等にします。描画時は各フレームのヘッダーも含めた長さから、収まる最小のQRバージョンを1〜40の範囲で自動選択します。最大8,192枚なので圧縮後の上限は約17.65 MiBです。 [DENSO WAVEのバージョンと容量](https://www.qrcode.com/en/about/version.html) · [フレーム仕様](protocol.md)
+QRはModel 2の誤り訂正レベルMを使用します。v2は最大2,259バイト/枚を使って枚数を決め、各フレームが収まる最小バージョンを選びます。v3は固定したQRバージョンの容量から枚数を計算します。両形式とも断片の長さを均等にします。最大8,192枚で、Version 40を使うと圧縮後の上限は約17.65 MiBです。 [DENSO WAVEのバージョンと容量](https://www.qrcode.com/en/about/version.html) · [フレーム仕様](protocol.md)
+
+受信側のズームはトラックが許可する範囲でカメラ側の倍率を設定します。残りは映像の中央切り出しで補い、プレビューとデコードの範囲を揃えます。映像の切り出しは構図の調整に使えます。細部の解像にはカメラ側の倍率や送信側でのQR拡大が効きます。 [W3C MediaStream Image Capture](https://www.w3.org/TR/image-capture/#zoom)
 
 ## ディレクトリ
 

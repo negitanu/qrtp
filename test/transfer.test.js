@@ -10,8 +10,9 @@ import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { createApp } from '../src/server/http.js';
 import {
-  FRAME_VERSION, LEGACY_FRAME_VERSION, MAX_ARCHIVE_BYTES, MAX_FRAME_BYTES, MAX_FRAME_PAYLOAD_BYTES,
-  MAX_FRAMES, crc32, decodeFrame, encodeFrame, frameCount, missingRanges,
+  FIXED_QR_FRAME_VERSION, FRAME_VERSION, HEADER_BYTES, LEGACY_FRAME_VERSION,
+  MAX_ARCHIVE_BYTES, MAX_FRAME_BYTES, MAX_FRAME_PAYLOAD_BYTES, MAX_FRAMES, MAX_QR_VERSION, MIN_QR_VERSION,
+  crc32, decodeFrame, encodeFrame, frameCount, missingRanges,
 } from '../src/shared/frame.js';
 import { ARCHIVE_ENTRY, makePayload, readPayload } from '../src/shared/payload.js';
 
@@ -59,8 +60,8 @@ test('the payload preserves Unicode names, zero bytes and empty files', () => {
   assert.throws(() => readPayload(makePayload('test', input).subarray(0, -1)));
 });
 
-function opticalRoundTrip(frame, expectedVersion) {
-  const symbol = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M' });
+function opticalRoundTrip(frame, expectedVersion, version) {
+  const symbol = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M', version });
   if (expectedVersion !== undefined) assert.equal(symbol.version, expectedVersion);
   const { modules } = symbol;
   const scale = 4;
@@ -96,6 +97,36 @@ test('Model 2 selects a small symbol and can read a full version 40 frame', () =
   assert.throws(() => QRCode.create([{ data: frame, mode: 'byte' }], {
     version: 39, errorCorrectionLevel: 'M',
   }));
+});
+
+test('fixed QR versions fit the selected Model 2 capacity and keep v1/v2 headers valid', () => {
+  const session = randomBytes(16);
+  const digest = randomBytes(32);
+  const atCapacity = new Uint8Array(MAX_FRAME_PAYLOAD_BYTES);
+  const count = (length, version) => frameCount(length, FIXED_QR_FRAME_VERSION, version);
+  for (let version = MIN_QR_VERSION; version <= MAX_QR_VERSION; version++) {
+    const length = atCapacity.findIndex((_, offset) => count(offset + 1, version) === 2);
+    const capacity = length < 0 ? atCapacity.length : length;
+    const frame = encodeFrame(atCapacity.subarray(0, capacity), session, digest, 1, FIXED_QR_FRAME_VERSION, version);
+    assert.equal(count(capacity, version), 1);
+    assert.equal(count(capacity + 1, version), 2);
+    assert.equal(frame.length, HEADER_BYTES + capacity);
+    const input = [{ data: frame, mode: 'byte' }];
+    assert.equal(QRCode.create(input, { errorCorrectionLevel: 'M' }).version, version);
+    assert.throws(() => QRCode.create([{ data: new Uint8Array(frame.length + 1), mode: 'byte' }], {
+      errorCorrectionLevel: 'M', version,
+    }));
+    assert.equal(decodeFrame(frame).qrVersion, version);
+  }
+  assert.equal(count(12 * MAX_FRAMES, 5), MAX_FRAMES);
+  assert.throws(() => count(12 * MAX_FRAMES + 1, 5));
+  for (const version of [0, 4, 7.5, 41]) assert.throws(() => count(1, version));
+  for (const version of [LEGACY_FRAME_VERSION, FRAME_VERSION]) {
+    const original = encodeFrame(atCapacity, session, digest, 1, version);
+    assert.equal(decodeFrame(original).qrVersion, 0);
+    original[5] = 5;
+    assert.throws(() => decodeFrame(original), /対応する QRTP/);
+  }
 });
 
 test('WASM Ultra → binary QR → temporary frames → native 7z and download', async t => {
@@ -232,4 +263,18 @@ test('WASM Ultra → binary QR → temporary frames → native 7z and download',
   const mixed = await post(encodeFrame(small, mixedId, smallHash, 1));
   assert.equal(mixed.status, 409);
   assert.equal((await details(mixedId.toString('hex'))).receivedCount, 1);
+
+  const fixedId = randomBytes(16);
+  const fixedSession = fixedId.toString('hex');
+  const fixedVersion = 24;
+  const fixedCount = frameCount(archive.length, FIXED_QR_FRAME_VERSION, fixedVersion);
+  const fixedFrame = (number, version = fixedVersion) => encodeFrame(archive, fixedId, hash, number, FIXED_QR_FRAME_VERSION, version);
+  assert.ok(fixedCount > count);
+  assert.equal((await post(opticalRoundTrip(fixedFrame(1), fixedVersion, fixedVersion))).status, 200);
+  assert.equal((await post(fixedFrame(1, fixedVersion + 1))).status, 409);
+  for (let number = fixedCount; number > 1; number--) assert.equal((await post(fixedFrame(number))).status, 200);
+  assert.equal((await decode(fixedSession)).status, 200);
+  const fixedDownload = await fetch(`${base}/api/files/${fixedSession}/download`, downloadOptions);
+  assert.equal(fixedDownload.status, 200);
+  assert.deepEqual(Buffer.from(await fixedDownload.arrayBuffer()), fixture);
 });

@@ -19,18 +19,22 @@ The sender SHALL show the current frame and total, support arrow keys, allow cli
 - **THEN** the view immediately shows the corresponding frame and its one-based number
 
 ### Requirement: Capacity-optimized Model 2 symbols
-The sender SHALL partition the compressed archive into the fewest QR Code Model 2 symbols supported by a single Byte Mode segment at error correction level M. It SHALL minimize the largest frame payload for that count and choose the smallest fitting symbol version in the range 1 through 40 for each frame.
+The sender SHALL default to automatic QR Code Model 2 version selection and offer a fixed version from 5 to 40. It SHALL use one Byte Mode segment at error correction level M per symbol, partition into the fewest symbols for the selected capacity, and balance the fragment lengths within one byte. In automatic mode, it SHALL choose the smallest fitting symbol version for each frame. Changing the selection after compression SHALL create a new session using the existing archive.
 
-#### Scenario: Encode a single-frame transfer
+#### Scenario: Encode a single-frame transfer in automatic mode
 - **WHEN** the archive and its header fit in one symbol at error correction level M
 - **THEN** the sender makes one symbol using the smallest version big enough for its frame
 
 #### Scenario: Encode a multi-frame transfer at a capacity boundary
-- **WHEN** the archive is one byte larger than the payload capacity of version 40
+- **WHEN** the archive is one byte larger than the payload capacity of version 40 and the sender uses automatic mode
 - **THEN** the sender makes two symbols and their payload lengths differ by at most one byte
 
+#### Scenario: Use a fixed version
+- **WHEN** the operator selects a fixed QR version compatible with the size and frame count limits
+- **THEN** the sender starts a new session and renders every frame at that exact version
+
 ### Requirement: Timed frame navigation
-The offline sender SHALL offer an on/off control for automatic forward navigation and an interval in whole milliseconds from 250 to 60,000, defaulting to 1,000. Automatic navigation SHALL start off and advance one frame after each full interval while the sender is visible. It SHALL stop at the last frame without looping, and SHALL turn off on manual navigation, jump number entry, or loading another file.
+The offline sender SHALL offer an on/off control for automatic forward navigation and an interval in whole milliseconds from 250 to 60,000, defaulting to 1,000. Automatic navigation and repeat SHALL start off. Automatic navigation SHALL advance after each full interval while the page is visible. At the last frame it SHALL stop if repeat is off, or display the last frame for a full interval before returning to the first if repeat is on. It SHALL turn off on manual navigation, jump number entry, or loading another file or version.
 
 #### Scenario: Enable automatic navigation
 - **WHEN** the operator enables automatic navigation while a frame with a successor is visible
@@ -46,4 +50,11 @@ The offline sender SHALL offer an on/off control for automatic forward navigatio
 
 #### Scenario: Reach the final frame
 - **WHEN** automatic navigation displays the last frame
-- **THEN** the sender leaves that frame displayed and turns the feature off
+- **THEN** the sender stops or repeats from the first frame according to the repeat setting
+
+### Requirement: Fullscreen QR display
+The offline sender SHALL allow enlarging the current QR, its quiet zone and navigation controls into fullscreen, or into the browser viewport if native fullscreen is unavailable.
+
+#### Scenario: Enlarge a high-density symbol
+- **WHEN** the operator activates fullscreen while a QR frame is visible
+- **THEN** the same symbol and its position are shown and manual and timed navigation remain usable

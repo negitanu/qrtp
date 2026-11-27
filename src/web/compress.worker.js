@@ -1,6 +1,6 @@
 import SevenZip from '7z-wasm';
 import wasmBinary from '7z-wasm/7zz.wasm';
-import { frameCount, MAX_ARCHIVE_BYTES } from '../shared/frame.js';
+import { MAX_ARCHIVE_BYTES } from '../shared/frame.js';
 import { ARCHIVE_ENTRY, makePayload } from '../shared/payload.js';
 
 const ARCHIVE_NAME = 'transfer.7z';
@@ -21,9 +21,7 @@ self.onmessage = async ({ data: file }) => {
       throw new Error('圧縮後もQR転送の容量上限を超えています。ファイルを小さくしてください');
     }
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', archive));
-    const session = crypto.getRandomValues(new Uint8Array(16));
-    const total = frameCount(archive.length);
-    self.postMessage({ archive, digest, session, total }, [archive.buffer]);
+    self.postMessage({ archive, digest }, [archive.buffer]);
   } catch (error) {
     self.postMessage({ error: error.message });
   }

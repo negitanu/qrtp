@@ -1,5 +1,8 @@
 import QRCode from 'qrcode';
-import { encodeFrame, toHex } from '../shared/frame.js';
+import {
+  FRAME_VERSION, FIXED_QR_FRAME_VERSION, MAX_FRAMES, MAX_QR_VERSION, MIN_QR_VERSION,
+  encodeFrame, frameCount, toHex,
+} from '../shared/frame.js';
 import { MAX_FILE_BYTES } from '../shared/payload.js';
 import { formatSize } from './presentation.js';
 
@@ -15,9 +18,15 @@ const jump = byId('frame-number');
 const jumpButton = byId('jump-button');
 const autoButton = byId('auto-advance');
 const interval = byId('auto-interval');
+const repeat = byId('repeat');
+const version = byId('qr-version');
+const versionLabel = byId('current-version');
+const display = byId('send-display');
+const fullscreen = byId('qr-fullscreen');
 const message = byId('send-message');
 const context = canvas.getContext('2d');
 
+let compressed = null;
 let data = null;
 let current = 1;
 let prefetch;
@@ -25,6 +34,9 @@ let autoAdvance = false;
 let autoTimer;
 const matrixCache = new Map();
 
+for (let number = MIN_QR_VERSION; number <= MAX_QR_VERSION; number++) {
+  version.add(new Option(`Version ${number}`, number));
+}
 function status(label, tone) {
   byId('send-state').textContent = label;
   byId('send-light').dataset.tone = tone;
@@ -60,8 +72,10 @@ function compress(file) {
 
 function matrixFor(number) {
   if (matrixCache.has(number)) return matrixCache.get(number);
-  const frame = encodeFrame(data.archive, data.session, data.digest, number);
-  const qr = QRCode.create([{ data: frame, mode: 'byte' }], { errorCorrectionLevel: 'M' });
+  const frame = encodeFrame(data.archive, data.session, data.digest, number, data.frameVersion, data.qrVersion);
+  const qr = QRCode.create([{ data: frame, mode: 'byte' }], {
+    errorCorrectionLevel: 'M', version: data.qrVersion || undefined,
+  });
   if (matrixCache.size >= 8) matrixCache.delete(matrixCache.keys().next().value);
   matrixCache.set(number, qr.modules);
   return qr.modules;
@@ -79,6 +93,7 @@ function fitCanvas() {
 
 function draw() {
   const { size, data: cells } = matrixFor(current);
+  versionLabel.textContent = `V${(size - 17) / 4}`;
   const quiet = 4;
   const scale = 8;
   const pixels = (size + 2 * quiet) * scale;
@@ -99,13 +114,16 @@ function syncControls() {
   byId('current-frame').textContent = data ? current : '—';
   byId('total-frames').textContent = data?.total ?? '—';
   byId('qr-idle').hidden = Boolean(data);
+  versionLabel.hidden = !data;
   back.hidden = !data;
   back.toggleAttribute('data-first', current === 1);
   back.setAttribute('aria-disabled', String(current === 1));
   back.tabIndex = current === 1 ? -1 : 0;
   back.title = current > 1 ? '前へ戻る' : '';
   previous.disabled = !data || current === 1;
-  autoButton.disabled = next.disabled = !data || current === data.total;
+  next.disabled = !data || current === data.total;
+  autoButton.disabled = !data || data.total === 1 || (next.disabled && !repeat.checked);
+  fullscreen.disabled = !data;
   jump.disabled = jumpButton.disabled = !data;
   jump.max = data?.total ?? 1;
   jump.value = data ? current : '';
@@ -114,7 +132,7 @@ function syncControls() {
 function scheduleAutoAdvance() {
   clearTimeout(autoTimer);
   if (autoAdvance && !document.hidden && interval.validity.valid) {
-    autoTimer = setTimeout(() => go(current + 1, true), interval.valueAsNumber);
+    autoTimer = setTimeout(() => go(current === data.total ? 1 : current + 1, true), interval.valueAsNumber);
   }
 }
 
@@ -131,7 +149,7 @@ function go(number, automatic = false) {
   draw();
   syncControls();
   queueNeighbors();
-  if (automatic && current < data.total) scheduleAutoAdvance();
+  if (automatic && !autoButton.disabled) scheduleAutoAdvance();
   else setAutoAdvance(false);
 }
 
@@ -140,8 +158,40 @@ function queueNeighbors() {
   prefetch = setTimeout(() => {
     if (!data) return;
     if (current < data.total) matrixFor(current + 1);
+    else if (repeat.checked) matrixFor(1);
     if (current > 1) matrixFor(current - 1);
   }, 30);
+}
+
+function applyVersion() {
+  if (!compressed) return;
+  const qrVersion = Number(version.value);
+  const frameVersion = qrVersion ? FIXED_QR_FRAME_VERSION : FRAME_VERSION;
+  const label = byId('session-label');
+  setAutoAdvance(false);
+  current = 1;
+  matrixCache.clear();
+  let total;
+  try {
+    total = frameCount(compressed.archive.length, frameVersion, qrVersion);
+  } catch {
+    data = null;
+    label.textContent = '—';
+    label.removeAttribute('title');
+    status('設定待ち', 'idle');
+    showError(`Version ${qrVersion} では ${MAX_FRAMES.toLocaleString('ja-JP')} 枚を超えます。大きいバージョンか自動を選んでください`);
+    syncControls();
+    return;
+  }
+  const session = crypto.getRandomValues(new Uint8Array(16));
+  data = { ...compressed, session, total, frameVersion, qrVersion };
+  draw();
+  queueNeighbors();
+  label.title = toHex(session);
+  label.textContent = label.title.slice(0, 8);
+  showError('');
+  status('表示中', 'active');
+  syncControls();
 }
 
 async function selectFiles(files) {
@@ -152,6 +202,7 @@ async function selectFiles(files) {
 
   input.disabled = true;
   setAutoAdvance(false);
+  compressed = null;
   data = null;
   current = 1;
   matrixCache.clear();
@@ -162,19 +213,13 @@ async function selectFiles(files) {
   byId('original-size').textContent = formatSize(file.size);
   byId('archive-size').textContent = '—';
   byId('session-label').textContent = '—';
+  byId('session-label').removeAttribute('title');
   status('圧縮中', 'active');
 
   try {
-    data = await compress(file);
-    draw();
-    syncControls();
-    queueNeighbors();
-    byId('archive-size').textContent = formatSize(data.archive.length);
-    const session = toHex(data.session);
-    const label = byId('session-label');
-    label.textContent = session.slice(0, 8);
-    label.title = session;
-    status('表示中', 'active');
+    compressed = await compress(file);
+    byId('archive-size').textContent = formatSize(compressed.archive.length);
+    applyVersion();
   } catch (error) {
     data = null;
     syncControls();
@@ -218,6 +263,40 @@ next.addEventListener('click', () => go(current + 1));
 autoButton.addEventListener('click', () => {
   if (autoAdvance || interval.reportValidity()) setAutoAdvance(!autoAdvance);
 });
+repeat.addEventListener('change', () => {
+  syncControls();
+  if (autoButton.disabled) setAutoAdvance(false);
+  if (data) queueNeighbors();
+});
+version.addEventListener('change', applyVersion);
+function updateFullscreenLabel() {
+  const expanded = document.fullscreenElement === display || display.hasAttribute('data-expanded');
+  fullscreen.textContent = expanded ? '全画面を終了' : '全画面';
+}
+
+function expandInPage(expanded) {
+  display.toggleAttribute('data-expanded', expanded);
+  for (const element of document.querySelectorAll('.skip, .topbar, .source')) element.inert = expanded;
+  updateFullscreenLabel();
+}
+
+fullscreen.addEventListener('click', async () => {
+  if (display.hasAttribute('data-expanded')) return expandInPage(false);
+  if (document.fullscreenElement === display) {
+    await document.exitFullscreen().catch(() => {});
+  } else {
+    try {
+      if (document.fullscreenEnabled) {
+        await display.requestFullscreen();
+        return;
+      }
+    } catch {
+      // An offline browser may block native fullscreen.
+    }
+    expandInPage(true);
+  }
+});
+document.addEventListener('fullscreenchange', updateFullscreenLabel);
 interval.addEventListener('input', scheduleAutoAdvance);
 interval.addEventListener('change', () => {
   if (autoAdvance && !interval.reportValidity()) setAutoAdvance(false);
@@ -229,6 +308,10 @@ byId('jump-form').addEventListener('submit', event => {
   go(jump.valueAsNumber);
 });
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && display.hasAttribute('data-expanded')) {
+    expandInPage(false);
+    return;
+  }
   if (!data || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
       event.shiftKey || event.target.closest('input, textarea, select, [contenteditable]')) return;
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {

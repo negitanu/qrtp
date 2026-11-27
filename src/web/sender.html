@@ -32,6 +32,12 @@
           </label>
           <span class="small">またはドロップ · 最大32 MiB</span>
         </div>
+        <label class="qr-version-setting" for="qr-version">
+          QRバージョン
+          <select id="qr-version">
+            <option value="0">自動</option>
+          </select>
+        </label>
         <div class="file-facts" id="file-facts" hidden>
           <p class="selected-name" id="file-name"></p>
           <dl>
@@ -43,10 +49,10 @@
         <p id="send-message" class="message" role="status" hidden></p>
       </section>
 
-      <section class="display" aria-labelledby="display-title">
+      <section class="display send-display" id="send-display" aria-labelledby="display-title">
         <header class="display-header">
           <div class="display-context">
-            <h2 id="display-title">QR</h2>
+            <h2 id="display-title">QR <span class="current-version mono" id="current-version" hidden></span></h2>
             <p class="status-line"><i id="send-light" data-tone="idle" aria-hidden="true"></i><span id="send-state" role="status">ファイル待ち</span></p>
           </div>
           <output class="frame-counter mono" aria-label="表示中のQR番号"><span id="current-frame">—</span><span class="counter-total"> / <span id="total-frames">—</span></span></output>
@@ -63,6 +69,7 @@
               <button class="button dark-button" id="previous-frame" type="button" aria-keyshortcuts="ArrowLeft" disabled><kbd aria-hidden="true">←</kbd>前へ</button>
               <button class="button dark-action" id="next-frame" type="button" aria-keyshortcuts="ArrowRight" disabled>次へ<kbd aria-hidden="true">→</kbd></button>
             </div>
+            <button class="button dark-button" id="qr-fullscreen" type="button" disabled>全画面</button>
             <form id="jump-form" class="jump">
               <label for="frame-number">番号</label>
               <input id="frame-number" class="frame-input mono" type="number" inputmode="numeric" min="1" step="1" required disabled>
@@ -71,6 +78,7 @@
           </div>
           <div class="auto-controls">
             <button class="button dark-button" id="auto-advance" type="button" aria-pressed="false" disabled>自動送り <span id="auto-state" aria-hidden="true">オフ</span></button>
+            <label class="repeat-setting"><input id="repeat" type="checkbox" autocomplete="off">リピート</label>
             <label class="auto-interval">
               間隔
               <input id="auto-interval" class="frame-input mono" type="number" inputmode="numeric" min="250" max="60000" step="1" value="1000" autocomplete="off" required>

@@ -6,11 +6,15 @@ const video = byId('camera');
 const cameraWindow = byId('camera-window');
 const cameraDisplay = byId('camera-display');
 const toggle = byId('camera-toggle');
+const zoomControls = byId('camera-zoom');
+const zoomOut = byId('zoom-out');
+const zoomIn = byId('zoom-in');
 const retryButton = byId('retry');
 const resetButton = byId('reset-session');
-const scanSize = 800;
+const fastScanSize = 800;
+const detailedScanSize = 1440;
+const zoomLevels = [1, 1.25, 1.5, 2, 2.5, 3];
 const canvas = document.createElement('canvas');
-canvas.width = canvas.height = scanSize;
 const context = canvas.getContext('2d', { willReadFrequently: true });
 
 let camera = null;
@@ -37,7 +41,48 @@ function stopCamera(label = '停止中') {
   }
   video.srcObject = null;
   video.hidden = true;
+  updateZoomControls();
   updateCamera(label);
+}
+
+function updateZoomControls(current) {
+  zoomControls.hidden = !current;
+  zoomOut.disabled = !current || current.zooming || current.zoomIndex === 0;
+  zoomIn.disabled = !current || current.zooming || current.zoomIndex === zoomLevels.length - 1;
+  const cropZoom = current?.cropZoom ?? 1;
+  const factor = current ? cropZoom * current.nativeZoom / current.baseZoom : 1;
+  byId('zoom-value').textContent = `${Number(factor.toFixed(2))}×`;
+  video.style.setProperty('--camera-zoom', cropZoom);
+}
+
+async function adjustZoom(direction) {
+  const current = camera;
+  if (!current?.decoder || current.zooming) return;
+  const index = current.zoomIndex + direction;
+  if (index < 0 || index >= zoomLevels.length) return;
+  const factor = zoomLevels[index];
+  const { track, zoomRange, baseZoom } = current;
+  if (zoomRange) {
+    const { min, max, step } = zoomRange;
+    const target = Math.min(baseZoom * factor, max);
+    const snapped = step > 0 ? min + Math.floor((target - min) / step + 1e-8) * step : target;
+    const zoom = Math.max(baseZoom, Number(snapped.toFixed(6)));
+    if (zoom !== current.nativeZoom) {
+      current.zooming = true;
+      updateZoomControls(current);
+      try {
+        await track.applyConstraints({ ...track.getConstraints(), zoom: { exact: zoom } });
+      } catch {
+        // Keep the actual track zoom and make up the difference by cropping.
+      }
+      if (camera !== current) return;
+      current.nativeZoom = track.getSettings().zoom || baseZoom;
+      current.zooming = false;
+    }
+  }
+  current.zoomIndex = index;
+  current.cropZoom = Math.max(1, factor * baseZoom / current.nativeZoom);
+  updateZoomControls(current);
 }
 
 function enableAudio() {
@@ -184,43 +229,70 @@ function handleScan(bytes) {
   try {
     frame = decodeFrame(bytes);
   } catch {
-    return;
+    return false;
   }
   if (!transfer) {
     transfer = {
-      session: frame.session, frameVersion: frame.frameVersion, total: frame.total, sha256: frame.sha256,
+      session: frame.session, frameVersion: frame.frameVersion, qrVersion: frame.qrVersion,
+      total: frame.total, sha256: frame.sha256,
       received: new Set(), pending: new Map(), file: null,
     };
   }
   const model = transfer;
-  if (model.file || model.restoring || model.deleted) return;
+  if (model.file || model.restoring || model.deleted) return true;
   if (frame.session !== model.session || frame.frameVersion !== model.frameVersion ||
-      frame.sha256 !== model.sha256) {
+      frame.qrVersion !== model.qrVersion || frame.total !== model.total || frame.sha256 !== model.sha256) {
     if (!model.failed && !model.pending.size) {
       progressText('別セッションのQR');
     }
-    return;
+    return true;
   }
-  if (model.received.has(frame.number) || model.pending.has(frame.number)) return;
+  if (model.received.has(frame.number) || model.pending.has(frame.number)) return true;
   model.pending.set(frame.number, bytes);
   signalRead(frame);
   if (!model.failed) progressText('保存中');
   render(model);
   void flush(model);
+  return true;
 }
 
-function scan(current) {
+function scan(current, detailed = false) {
   if (camera !== current) return;
-  const size = Math.min(video.videoWidth, video.videoHeight);
-  if (!size || video.readyState < 2 || document.hidden) {
-    current.timer = setTimeout(() => scan(current), 120);
+  const { videoWidth: width, videoHeight: height } = video;
+  if (!width || !height || video.readyState < 2 || document.hidden || current.zooming) {
+    current.timer = setTimeout(() => scan(current, detailed), 120);
     return;
   }
-  const x = (video.videoWidth - size) / 2;
-  const y = (video.videoHeight - size) / 2;
-  context.drawImage(video, x, y, size, size, 0, 0, scanSize, scanSize);
-  const { data } = context.getImageData(0, 0, scanSize, scanSize);
-  current.decoder.postMessage({ pixels: data.buffer, size: scanSize }, [data.buffer]);
+  // A square object-fit: cover preview shows the central square of the camera image.
+  const crop = Math.max(1, Math.floor(Math.min(width, height) / current.cropZoom));
+  const size = Math.min(crop, detailed ? detailedScanSize : fastScanSize);
+  if (canvas.width !== size || canvas.height !== size) {
+    canvas.width = canvas.height = size;
+    context.imageSmoothingQuality = 'high';
+  }
+  const x = Math.floor((width - crop) / 2);
+  const y = Math.floor((height - crop) / 2);
+  context.drawImage(video, x, y, crop, crop, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size);
+  current.detailed = detailed;
+  current.canScanLarger = crop > fastScanSize;
+  current.decoder.postMessage({ pixels: data.buffer, size }, [data.buffer]);
+}
+
+async function openCamera() {
+  const media = navigator.mediaDevices;
+  const video = {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 },
+  };
+  if (media.getSupportedConstraints?.().zoom) {
+    try {
+      return await media.getUserMedia({ audio: false, video: { ...video, zoom: true } });
+    } catch (error) {
+      if (error.name !== 'NotAllowedError' && error.name !== 'OverconstrainedError') throw error;
+    }
+  }
+  return media.getUserMedia({ audio: false, video });
 }
 
 async function startCamera() {
@@ -233,37 +305,43 @@ async function startCamera() {
   toggle.disabled = true;
   byId('camera-state').textContent = 'カメラ許可待ち';
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: false, video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1280 }, height: { ideal: 1280 },
-      },
-    });
+    const stream = await openCamera();
     if (attempt !== startAttempt) {
       stream.getTracks().forEach(track => track.stop());
       return;
     }
-    const current = { stream };
+    const [track] = stream.getVideoTracks();
+    const capabilities = track.getCapabilities?.();
+    const range = capabilities?.zoom;
+    const baseZoom = track.getSettings().zoom;
+    const zoomRange = range?.min > 0 && range.max > range.min && baseZoom > 0 ? range : null;
+    const initialZoom = zoomRange ? baseZoom : 1;
+    const current = { stream, track, zoomRange, baseZoom: initialZoom, nativeZoom: initialZoom, zoomIndex: 0, cropZoom: 1 };
     camera = current;
     video.muted = true;
     video.srcObject = stream;
     video.hidden = false;
     await video.play();
     if (camera !== current) return;
+    if (capabilities?.focusMode?.includes('continuous')) {
+      await track.applyConstraints({ ...track.getConstraints(), focusMode: { ideal: 'continuous' } }).catch(() => {});
+      if (camera !== current) return;
+    }
     current.decoder = new Worker('/assets/scanner.worker.js');
     current.decoder.onmessage = ({ data }) => {
       if (camera !== current) return;
-      if (data) handleScan(data);
-      if (camera === current) current.timer = setTimeout(() => scan(current), 90);
+      const found = data && handleScan(data);
+      if (camera !== current) return;
+      const detailed = !found && !current.detailed && current.canScanLarger;
+      current.timer = setTimeout(() => scan(current, detailed), detailed ? 0 : 70);
     };
     current.decoder.onerror = () => {
       if (camera === current) stopCamera('読取エラー');
     };
-    for (const track of stream.getVideoTracks()) {
-      track.addEventListener('ended', () => {
-        if (camera === current) stopCamera('カメラ切断');
-      });
-    }
+    track.addEventListener('ended', () => {
+      if (camera === current) stopCamera('カメラ切断');
+    });
+    updateZoomControls(current);
     updateCamera('読み取り中', true);
     scan(current);
   } catch (error) {
@@ -281,6 +359,8 @@ toggle.addEventListener('click', () => {
   }
   void startCamera();
 });
+zoomOut.addEventListener('click', () => void adjustZoom(-1));
+zoomIn.addEventListener('click', () => void adjustZoom(1));
 
 function resetSession() {
   transfer = null;

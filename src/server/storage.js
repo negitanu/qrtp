@@ -96,11 +96,12 @@ export function createStorage(root, executable = '7zz') {
       await mkdir(chunks, { recursive: true, mode: 0o700 });
       let manifest = await metadata(path);
       if (!manifest) {
-        const { session, frameVersion, total, archiveSize, sha256 } = frame;
-        manifest = { session, frameVersion, total, archiveSize, sha256, createdAt: new Date().toISOString() };
+        const { session, frameVersion, qrVersion, total, archiveSize, sha256 } = frame;
+        manifest = { session, frameVersion, qrVersion, total, archiveSize, sha256, createdAt: new Date().toISOString() };
         await writeAtomic(join(path, 'session.json'), JSON.stringify(manifest));
       }
       if (frame.frameVersion !== (manifest.frameVersion ?? LEGACY_FRAME_VERSION) ||
+          frame.qrVersion !== (manifest.qrVersion ?? 0) ||
           frame.total !== manifest.total || frame.archiveSize !== manifest.archiveSize ||
           frame.sha256 !== manifest.sha256) {
         throw new HttpError(409, 'セッションのヘッダー情報が一致しません');
