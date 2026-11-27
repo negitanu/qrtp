@@ -57,16 +57,26 @@
             <canvas id="qr-canvas" role="img" aria-label="転送用QRコード"></canvas>
           </button>
         </div>
-        <footer class="display-controls">
-          <div class="pager">
-            <button class="button dark-button" id="previous-frame" type="button" aria-keyshortcuts="ArrowLeft" disabled><kbd aria-hidden="true">←</kbd>前へ</button>
-            <button class="button dark-action" id="next-frame" type="button" aria-keyshortcuts="ArrowRight" disabled>次へ<kbd aria-hidden="true">→</kbd></button>
+        <footer>
+          <div class="display-controls">
+            <div class="pager">
+              <button class="button dark-button" id="previous-frame" type="button" aria-keyshortcuts="ArrowLeft" disabled><kbd aria-hidden="true">←</kbd>前へ</button>
+              <button class="button dark-action" id="next-frame" type="button" aria-keyshortcuts="ArrowRight" disabled>次へ<kbd aria-hidden="true">→</kbd></button>
+            </div>
+            <form id="jump-form" class="jump">
+              <label for="frame-number">番号</label>
+              <input id="frame-number" class="frame-input mono" type="number" inputmode="numeric" min="1" step="1" required disabled>
+              <button class="button dark-button" id="jump-button" type="submit" disabled>移動</button>
+            </form>
           </div>
-          <form id="jump-form" class="jump">
-            <label for="frame-number">番号</label>
-            <input id="frame-number" class="mono" type="number" inputmode="numeric" min="1" step="1" required disabled>
-            <button class="button dark-button" id="jump-button" type="submit" disabled>移動</button>
-          </form>
+          <div class="auto-controls">
+            <button class="button dark-button" id="auto-advance" type="button" aria-pressed="false" disabled>自動送り <span id="auto-state" aria-hidden="true">オフ</span></button>
+            <label class="auto-interval">
+              間隔
+              <input id="auto-interval" class="frame-input mono" type="number" inputmode="numeric" min="250" max="60000" step="1" value="1000" autocomplete="off" required>
+              <span class="mono">ms</span>
+            </label>
+          </div>
         </footer>
       </section>
     </div>

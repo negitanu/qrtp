@@ -13,12 +13,16 @@ const previous = byId('previous-frame');
 const next = byId('next-frame');
 const jump = byId('frame-number');
 const jumpButton = byId('jump-button');
+const autoButton = byId('auto-advance');
+const interval = byId('auto-interval');
 const message = byId('send-message');
 const context = canvas.getContext('2d');
 
 let data = null;
 let current = 1;
 let prefetch;
+let autoAdvance = false;
+let autoTimer;
 const matrixCache = new Map();
 
 function status(label, tone) {
@@ -101,18 +105,34 @@ function syncControls() {
   back.tabIndex = current === 1 ? -1 : 0;
   back.title = current > 1 ? '前へ戻る' : '';
   previous.disabled = !data || current === 1;
-  next.disabled = !data || current === data.total;
+  autoButton.disabled = next.disabled = !data || current === data.total;
   jump.disabled = jumpButton.disabled = !data;
   jump.max = data?.total ?? 1;
   jump.value = data ? current : '';
 }
 
-function go(number) {
+function scheduleAutoAdvance() {
+  clearTimeout(autoTimer);
+  if (autoAdvance && !document.hidden && interval.validity.valid) {
+    autoTimer = setTimeout(() => go(current + 1, true), interval.valueAsNumber);
+  }
+}
+
+function setAutoAdvance(enabled) {
+  autoAdvance = enabled;
+  autoButton.setAttribute('aria-pressed', String(enabled));
+  byId('auto-state').textContent = enabled ? 'オン' : 'オフ';
+  scheduleAutoAdvance();
+}
+
+function go(number, automatic = false) {
   if (!data || !Number.isInteger(number) || number < 1 || number > data.total || number === current) return;
   current = number;
   draw();
   syncControls();
   queueNeighbors();
+  if (automatic && current < data.total) scheduleAutoAdvance();
+  else setAutoAdvance(false);
 }
 
 function queueNeighbors() {
@@ -131,6 +151,7 @@ async function selectFiles(files) {
   if (file.size > MAX_FILE_BYTES) return showError('元ファイルは32 MiBまでです');
 
   input.disabled = true;
+  setAutoAdvance(false);
   data = null;
   current = 1;
   matrixCache.clear();
@@ -194,6 +215,15 @@ drop.addEventListener('drop', event => {
 back.addEventListener('click', () => go(current - 1));
 previous.addEventListener('click', () => go(current - 1));
 next.addEventListener('click', () => go(current + 1));
+autoButton.addEventListener('click', () => {
+  if (autoAdvance || interval.reportValidity()) setAutoAdvance(!autoAdvance);
+});
+interval.addEventListener('input', scheduleAutoAdvance);
+interval.addEventListener('change', () => {
+  if (autoAdvance && !interval.reportValidity()) setAutoAdvance(false);
+});
+document.addEventListener('visibilitychange', scheduleAutoAdvance);
+jump.addEventListener('input', () => setAutoAdvance(false));
 byId('jump-form').addEventListener('submit', event => {
   event.preventDefault();
   go(jump.valueAsNumber);
